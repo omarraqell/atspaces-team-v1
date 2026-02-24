@@ -1,135 +1,104 @@
-# Turborepo starter
+# At Spaces - Database Documentation
 
-This Turborepo starter is maintained by the Turborepo core team.
+This document provides a comprehensive overview of the "At Spaces" database architecture, including schema details, relationships, and instructions on how to run and manage the database using Docker and Prisma.
 
-## Using this example
+## 1. Database Architecture Overview
 
-Run the following command:
+The "At Spaces" platform uses **PostgreSQL** as its primary relational database. The schema is designed to handle multiple vendors, each having multiple branches, offering various coworking services (hot desks, private offices, meeting rooms) with real-time availability and booking management.
 
-```sh
-npx create-turbo@latest
+### Entity Relationship Diagram (Conceptual)
+
+```mermaid
+erDiagram
+    USER ||--o{ BRANCH : "owns (as vendor)"
+    USER ||--o{ BOOKING : "makes (as customer)"
+    USER ||--o{ APPROVAL_REQUEST : "submits/reviews"
+    BRANCH ||--o{ VENDOR_SERVICE : "offers"
+    BRANCH ||--o{ BRANCH_FACILITY : "has"
+    SERVICE ||--o{ VENDOR_SERVICE : "type of"
+    VENDOR_SERVICE ||--o{ AVAILABILITY : "has slots"
+    VENDOR_SERVICE ||--o{ BOOKING : "is booked"
+    VENDOR_SERVICE ||--o{ SERVICE_FEATURE : "includes"
+    BOOKING ||--o{ PAYMENT : "has"
 ```
 
-## What's inside?
+## 2. Table Definitions
 
-This Turborepo includes the following packages/apps:
+### 2.1 Core Tables
+| Table | Description | Key Columns |
+| :--- | :--- | :--- |
+| `users` | All system users (Customers, Vendors, Admins) | `id`, `email`, `role`, `status` |
+| `branches` | Physical locations owned by vendors | `id`, `vendor_id`, `city`, `address` |
+| `services` | Static types of services (e.g., Hot Desk) | `id`, `name`, `unit` |
+| `vendor_services` | Specific service offerings per branch | `id`, `branch_id`, `service_id`, `price` |
 
-### Apps and Packages
+### 2.2 Availability & Bookings
+| Table | Description | Key Columns |
+| :--- | :--- | :--- |
+| `availability` | Real-time units available per date/time | `id`, `vendor_service_id`, `date`, `units` |
+| `bookings` | Customer reservations | `id`, `booking_number`, `status`, `total_price` |
+| `payments` | Financial transactions | `id`, `booking_id`, `transaction_id`, `status` |
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+### 2.3 Facilities & Features
+| Table | Description | Key Columns |
+| :--- | :--- | :--- |
+| `facilities` | Amenities at a branch (WiFi, Coffee) | `id`, `name`, `icon` |
+| `features` | Specific features for a service (Whiteboard) | `id`, `name`, `icon` |
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+---
 
-### Utilities
+## 3. How to Run
 
-This Turborepo has some additional tools already setup for you:
+### 3.1 Prerequisites
+- **Docker & Docker Compose** installed.
+- **Node.js** (v18+) installed.
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+### 3.2 Running the Database with Docker
+The database runs in a containerized PostgreSQL environment.
 
-### Build
+1.  **Start the containers**:
+    Navigate to the root directory and run:
+    ```bash
+    docker compose up -d
+    ```
+    This starts:
+    - **PostgreSQL**: On port `5432`
+    - **Redis**: On port `6379` (used for caching/sessions)
 
-To build all apps and packages, run the following command:
+2.  **Verify Status**:
+    ```bash
+    docker compose ps
+    ```
 
-```
-cd my-turborepo
+### 3.3 Managing with Prisma
+All commands should be run from the `apps/api` directory.
 
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build
+1.  **Environment Setup**:
+    Ensure your `apps/api/.env` has the correct connection string:
+    ```env
+    DATABASE_URL="postgresql://postgres:password@localhost:5432/atspaces?schema=public"
+    ```
 
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
-```
+2.  **Initialize/Update Schema**:
+    To apply the current schema to your Docker database:
+    ```bash
+    npx prisma migrate dev --name init_full_schema
+    ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+3.  **Seed the Database**:
+    To populate the database with initial Jordanian vendors and test data:
+    ```bash
+    npx prisma db seed
+    ```
 
-```
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build --filter=docs
+4.  **Open Prisma Studio**:
+    To view and edit your data in a beautiful UI:
+    ```bash
+    npx prisma studio
+    ```
 
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build --filter=docs
-yarn exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-```
+## 4. Maintenance Commands
 
-### Develop
-
-To develop all apps and packages, run the following command:
-
-```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev
-
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
-```
-
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-```
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev --filter=web
-
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo login
-
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo login
-yarn exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-```
-# With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended)
-turbo link
-
-# Without [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation), use your package manager
-npx turbo link
-yarn exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+- **Reset Database**: `npx prisma migrate reset` (Warning: deletes all data).
+- **Generate Client**: `npx prisma generate` (Updates TypeScript types after schema changes).
+- **Logs**: `docker compose logs -f postgres` to see database errors.
